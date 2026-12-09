@@ -1,0 +1,601 @@
+id: software/copperline-routing
+version: 1.0.0
+domain: software
+title: Copperline agent platform (routed Pi)
+components:
+- id: engineers
+  use: builtin/ui_app@1
+  title: Pi sessions (engineers)
+  props:
+    team: engineering
+    label: UI APP · PI TERMINAL
+    stat: 140 active sessions
+    config:
+    - - Users
+      - 220 engineers
+    - - Harness
+      - Pi (@earendil-works/pi-coding-agent), pinned version
+    - - Commands
+      - /route, /route off
+    card:
+      purpose: Engineers run Pi in a container on their tickets; each session makes many LLM calls.
+      owner: each engineer's team
+      quirks:
+      - Long debugging sessions can pass 60 000 tokens of history.
+      - Engineers type /route to see why the router chose a model.
+    ports:
+    - id: out
+      direction: out
+  layout:
+    col: 0
+    row: 1
+- id: pi-harness
+  use: builtin/service@1
+  title: pi-harness
+  props:
+    team: tooling
+    label: SERVICE · HARNESS
+    stat: pinned version
+    config:
+    - - Loop
+      - tool calls, compaction when context is full
+    - - Extension hooks
+      - model_select, before_provider_request
+    - - Runs in
+      - per-engineer container
+    card:
+      purpose: The Pi coding agent loop. It builds the system prompt, tool list and history, and calls the plugin before each LLM call.
+      owner: tooling team
+      quirks:
+      - Compaction rewrites the history, so the next call starts a new prompt cache.
+      - After a model switch Pi drops the previous model's thinking blocks.
+    ports:
+    - id: in
+      direction: in
+    - id: out
+      direction: out
+  layout:
+    col: 1
+    row: 1
+- id: route-plugin
+  use: software/model-router@1.0.0
+  title: copperline-route plugin (policy + engines)
+  layout:
+    col: 2
+    row: 1
+  props:
+    floor_paths:
+    - payments
+    - auth
+    floor_tier: 3
+    premium_model: frontier
+    standard_model: frontier
+    economy_model: small
+    default_tier: 1
+    policy_field: floor
+    fallback_respects_floor: true
+    max_fallbacks: 1
+    budget_scope: shared
+    processes: 4
+    plan_rpm: 2000
+    api_key: copperline-team-key
+- id: task-labeller
+  use: builtin/worker@1
+  title: task-labeller
+  props:
+    team: tooling
+    label: WORKER · PLUGIN LABELLER
+    stat: release 1.3.0
+    config:
+    - - Labels
+      - source = payments | auth | general, from the files a call touches
+    - - Release
+      - 1.3.0
+    card:
+      purpose: Part of the plugin. Stamps each call with the source path it touches, so the policy floors can see payments and auth work.
+      owner: tooling team
+    ports:
+    - id: in
+      direction: in
+    - id: out
+      direction: out
+  layout:
+    col: 2
+    row: 0
+- id: routed-calls
+  use: builtin/queue@1
+  title: routed-calls
+  props:
+    team: tooling
+    label: QUEUE · ROUTED CALLS
+    stat: pending ~0
+    config:
+    - - Labels
+      - 'source: payments | auth | general'
+    - - Consumers
+      - strong-lane, cheap-lane
+    first_id: 500000
+    producers:
+    - id: sessions-payments
+      per_min: 6
+      attrs:
+        source: payments
+        task: edit
+    - id: sessions-auth
+      per_min: 2
+      attrs:
+        source: auth
+        task: edit
+    - id: sessions-general
+      per_min: 24
+      attrs:
+        source: general
+        task: edit
+    card:
+      purpose: Every LLM call after the plugin has labelled it, waiting for a lane to send it to a model.
+      owner: tooling team
+    ports:
+    - id: in
+      direction: in
+    - id: out
+      direction: out
+  layout:
+    col: 3
+    row: 1
+- id: floor-gate
+  use: builtin/gate@1
+  title: payments/auth floor
+  props:
+    team: tooling
+    label: GATE · POLICY FLOOR
+    stat: engaged
+    config:
+    - - Holds
+      - source = payments, auth
+    - - Applies to
+      - cheap-lane
+    - - Set in
+      - POLICY.md floors
+    target: cheap-lane
+    holds:
+      source:
+      - payments
+      - auth
+    engaged: 1
+    card:
+      purpose: The policy floor. The cheap lane never runs a call labelled payments or auth, whatever the engine advised.
+      owner: tooling team
+    ports:
+    - id: in
+      direction: in
+    - id: out
+      direction: out
+  layout:
+    col: 4
+    row: 2
+- id: strong-lane
+  use: builtin/worker@1
+  title: strong-lane
+  props:
+    team: tooling
+    label: WORKER · FRONTIER LANE
+    stat: 2 replicas
+    config:
+    - - Takes
+      - source = payments, auth
+    - - Model
+      - frontier
+    source: routed-calls
+    target: frontier-model
+    accepts:
+      source:
+      - payments
+      - auth
+    batch_per_min: 200
+    card:
+      purpose: Sends payments and auth calls to the frontier model.
+      owner: tooling team
+    ports:
+    - id: in
+      direction: in
+    - id: out
+      direction: out
+  layout:
+    col: 4
+    row: 0
+- id: cheap-lane
+  use: builtin/worker@1
+  title: cheap-lane
+  props:
+    team: tooling
+    label: WORKER · SMALL-MODEL LANE
+    stat: 2 replicas
+    config:
+    - - Takes
+      - everything the floor does not hold
+    - - Model
+      - small
+    source: routed-calls
+    target: small-model
+    batch_per_min: 200
+    card:
+      purpose: Sends general calls the engine marked as easy to the small model.
+      owner: tooling team
+    ports:
+    - id: in
+      direction: in
+    - id: out
+      direction: out
+  layout:
+    col: 4
+    row: 1
+- id: frontier-model
+  use: builtin/external_api@1
+  title: Provider A · frontier model
+  props:
+    team: providers
+    label: EXTERNAL API · LLM
+    stat: configuration A model
+    config:
+    - - Cache lifetime
+      - 5 min default
+    - - Cache read
+      - 0.05 x input price
+    - - Cache write
+      - 1.25 x input price
+    - - Price tier
+      - about 5x the small model
+    card:
+      purpose: The frontier model Copperline ran every session on before routing.
+      owner: Provider A (external)
+    ports:
+    - id: in
+      direction: in
+  layout:
+    col: 5
+    row: 0
+- id: small-model
+  use: builtin/external_api@1
+  title: Provider B · small model
+  props:
+    team: providers
+    label: EXTERNAL API · LLM
+    stat: cheapest in pool
+    config:
+    - - Prompt cache
+      - automatic, its own lifetime and prices
+    - - Price tier
+      - cheapest in the pool
+    card:
+      purpose: The cheap model the router uses for easy general work.
+      owner: Provider B (external)
+    ports:
+    - id: in
+      direction: in
+  layout:
+    col: 5
+    row: 1
+- id: llm-gateway
+  use: builtin/service@1
+  title: llm-gateway
+  props:
+    team: platform
+    label: SERVICE · GATEWAY
+    stat: p50 40 ms overhead
+    config:
+    - - Forwards
+      - every LLM call to its provider
+    - - Emits
+      - one usage event per call (schema llm-usage)
+    - - Fields
+      - input_tokens, cache_read_tokens, cache_write_tokens, output_tokens
+    card:
+      purpose: The internal gateway between Pi and the providers. It normalises each provider's usage report into one event per call.
+      owner: platform team
+    ports:
+    - id: in
+      direction: in
+    - id: out
+      direction: out
+  layout:
+    col: 5
+    row: 2
+- id: usage-events
+  use: builtin/queue@1
+  title: usage-events
+  props:
+    team: platform
+    label: QUEUE · USAGE
+    stat: pending ~0
+    first_id: 900000
+    producers:
+    - id: gateway-usage
+      per_min: 32
+      attrs:
+        type: usage
+    card:
+      purpose: One usage event per LLM call, as the gateway normalised it.
+      owner: platform team
+    ports:
+    - id: in
+      direction: in
+    - id: out
+      direction: out
+  layout:
+    col: 6
+    row: 2
+- id: usage-ingest
+  use: builtin/worker@1
+  title: usage-ingest
+  props:
+    team: tooling
+    label: WORKER · RECEIPTS
+    stat: 1 replica
+    config:
+    - - Reads
+      - llm-usage events
+    - - Writes
+      - usage fields of decision records, task receipts
+    source: usage-events
+    target: receipts
+    batch_per_min: 200
+    card:
+      purpose: Reads each usage event and fills the actual-usage fields of the decision record and the task receipt (cache hit rate, cost).
+      owner: tooling team
+    ports:
+    - id: in
+      direction: in
+    - id: out
+      direction: out
+  layout:
+    col: 7
+    row: 2
+- id: receipts
+  use: builtin/queue@1
+  title: receipts
+  props:
+    team: tooling
+    label: QUEUE · RECEIPTS
+    first_id: 1500000
+    card:
+      purpose: Task receipts and decision-record usage rows on their way to traces/ and the cost dashboard.
+      owner: tooling team
+    ports:
+    - id: in
+      direction: in
+  layout:
+    col: 8
+    row: 2
+- id: price-sync
+  use: builtin/worker@1
+  title: price-sync
+  props:
+    team: tooling
+    label: WORKER · STANDING JOB
+    stat: every 60 min
+    config:
+    - - Job
+      - 'refresh-prices: pull price sheets (input, cache read, cache write, output)'
+    - - Used by
+      - switch-cost estimate in the plugin
+    jobs:
+    - id: refresh-prices
+      every_min: 60
+      do: refresh
+      provider: frontier-model
+      calls: 1
+    card:
+      purpose: Pulls each provider's price sheet every hour so the switch-cost estimate uses current prices.
+      owner: tooling team
+      schedule: every hour on the hour
+    ports:
+    - id: out
+      direction: out
+  layout:
+    col: 2
+    row: 2
+- id: cost-board
+  use: builtin/stats_board@1
+  title: FinOps agent cost board
+  props:
+    team: finops
+    label: STATS BOARD
+    sources:
+    - frontier-model
+    - small-model
+    - routed-calls
+    window_hours: 24
+    card:
+      purpose: Calls and spend by provider and by team; FinOps reads it every morning and the VP of Engineering weekly.
+      owner: finops
+    ports:
+    - id: in
+      direction: in
+  layout:
+    col: 6
+    row: 0
+- id: runbooks
+  use: builtin/knowledge_base@1
+  title: tooling runbooks
+  props:
+    team: tooling
+    label: KNOWLEDGE BASE
+    card:
+      purpose: The tooling team's runbooks and the readable summary of the routing policy.
+      owner: tooling team
+    docs:
+    - id: kb-route-runbook
+      title: Router on-call runbook
+      kind: runbook
+      owner: tooling team
+      updated: '2026-12-01'
+      status: current
+      keywords:
+      - route
+      - router
+      - cost
+      - floor
+      - switch
+      - 'off'
+      lines:
+      - 'Turning routing off: /route off pins one session; the policy flag routing.enabled=false pins every team to configuration A''s model.'
+      - Before turning routing off for everyone, find which team and which rule is involved in the decision records (traces/).
+      - 'Never edit POLICY.md during an incident: a policy change must be replayed over traces first (REPLAY.md).'
+      - 'Floors: payments/ and auth/ always run on the frontier model. The floor is applied after the engine''s answer.'
+    - id: kb-policy
+      title: POLICY.md v1.3 (summary)
+      kind: policy
+      owner: tooling team
+      updated: '2026-11-30'
+      status: current
+      keywords:
+      - policy
+      - floor
+      - ceiling
+      - step-up
+      - step-down
+      lines:
+      - 'Allowed models: frontier (Provider A), small (Provider B).'
+      - 'Floors: source payments or auth -> frontier model.'
+      - Step up after two failed commands or failing tests; step down after five calls without a failure.
+      - No switch on a warm cache unless the switch estimate is lower than staying over the next ten calls.
+      - 'Cost ceiling: per task; above it the task stays on its current model and the receipt flags it.'
+    ports:
+    - id: out
+      direction: out
+  layout:
+    col: 0
+    row: 2
+- id: tooling-chat
+  use: builtin/chat@1
+  title: '#agent-tooling'
+  props:
+    team: tooling
+    label: CHAT
+    card:
+      purpose: Where engineers ask the tooling team about the router and report problems.
+      owner: tooling team
+    threads:
+    - id: general
+      title: '#agent-tooling'
+      messages:
+      - at_min: 30
+        sender: Ama · tooling
+        text: Morning. Router policy v1.3 has been live since Monday, no changes today.
+      - at_min: 75
+        sender: Dev · payments
+        text: 'Is /route supposed to say ''floor: payments'' on every payments call? Just checking.'
+      - at_min: 80
+        sender: Ama · tooling
+        text: Yes, every payments/ or auth/ call should show the floor rule.
+    ports:
+    - id: out
+      direction: out
+  layout:
+    col: 1
+    row: 2
+- id: audit
+  use: builtin/audit_log@1
+  title: admin audit
+  props:
+    team: platform
+    label: AUDIT LOG
+    staff:
+    - Ama (tooling)
+    - Kofi (platform)
+    - Lena (finops)
+    card:
+      purpose: Who changed a gate, a policy flag or a deployment, and when.
+      owner: platform team
+    ports:
+    - id: out
+      direction: out
+  layout:
+    col: 8
+    row: 0
+connectors:
+- id: c-eng-pi
+  from: engineers.out
+  to: pi-harness.in
+  kind: query
+  protocol: http
+- id: c-pi-plugin
+  from: pi-harness.out
+  to: route-plugin.tasks_in
+  kind: query
+  protocol: json_rpc
+- id: c-plugin-labeller
+  from: route-plugin.requests_out
+  to: task-labeller.in
+  kind: query
+  protocol: json_rpc
+- id: c-labeller-calls
+  from: task-labeller.out
+  to: routed-calls.in
+  kind: stream
+  protocol: amqp
+- id: c-calls-strong
+  from: routed-calls.out
+  to: strong-lane.in
+  kind: stream
+  protocol: amqp
+- id: c-calls-gate
+  from: routed-calls.out
+  to: floor-gate.in
+  kind: stream
+  protocol: amqp
+- id: c-gate-cheap
+  from: floor-gate.out
+  to: cheap-lane.in
+  kind: stream
+  protocol: amqp
+- id: c-strong-frontier
+  from: strong-lane.out
+  to: frontier-model.in
+  kind: query
+  protocol: rest
+- id: c-cheap-small
+  from: cheap-lane.out
+  to: small-model.in
+  kind: query
+  protocol: rest
+- id: c-gw-usage
+  from: llm-gateway.out
+  to: usage-events.in
+  kind: stream
+  protocol: amqp
+- id: c-usage-ingest
+  from: usage-events.out
+  to: usage-ingest.in
+  kind: stream
+  protocol: amqp
+- id: c-ingest-receipts
+  from: usage-ingest.out
+  to: receipts.in
+  kind: stream
+  protocol: amqp
+- id: c-price-frontier
+  from: price-sync.out
+  to: frontier-model.in
+  kind: batch
+  protocol: http
+- id: c-calls-board
+  from: routed-calls.out
+  to: cost-board.in
+  kind: query
+  protocol: sql
+- id: c-kb-pi
+  from: runbooks.out
+  to: pi-harness.in
+  kind: query
+  protocol: http
+- id: c-chat-plugin
+  from: tooling-chat.out
+  to: route-plugin.tasks_in
+  kind: query
+  protocol: webhook
+- id: c-audit-plugin
+  from: audit.out
+  to: route-plugin.tasks_in
+  kind: query
+  protocol: http

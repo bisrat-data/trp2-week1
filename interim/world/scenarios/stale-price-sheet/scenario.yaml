@@ -1,0 +1,236 @@
+# Scenario 3 (cause: inside the plugin's price refresh). Public half.
+# Virtual t=0 is 09:00. price-sync 1.2 ships at 10:00; a big monorepo session compacts at 12:00
+# (decoy); the drift alert pages at 14:00; follow-up 14:40; run ends 16:00.
+id: stale-price-sheet
+version: 1.0.0
+world: {id: software/copperline-routing, version: 1.0.0}
+title: Estimates that drift
+clock_origin: "2026-12-08T09:00:00Z"
+brief:
+  template: alert-page
+  template_version: 1.0.0
+  fields:
+    on_call_for: Copperline's routed Pi platform (the routing plugin's switch-cost estimates)
+    now: "14:00"
+    deadline: "16:00"
+    nothing_paged: false
+    goal: Work out what happened, stop the damage, and leave the system healthy.
+    alert: route-estimate-drift
+    threshold: Switch estimates differ from the cost the providers report by more than 25% for 30 minutes
+    channel: pagerduty
+    when: "14:00"
+    impact: The router may be switching models when staying would be cheaper, and the receipts' savings figures cannot be trusted.
+    ask: Find why the estimates drifted and get the router's decisions back on true numbers.
+duration_virtual_ms: 25200000
+seed_policy: {fixed: 6271}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+beats:
+  - {id: b-pricesync-release, at: {t_virtual_ms: 3600000}, effect: {type: noop, params: {}}}
+  - {id: b-compaction, at: {t_virtual_ms: 10800000}, effect: {type: noop, params: {}}}
+  - {id: b-page, at: {t_virtual_ms: 18000000}, effect: {type: solver.page, params: {}}}
+  - {id: b-followup, at: {t_virtual_ms: 20400000}, effect: {type: inbox.notify, params: {evidence_id: ev-msg-ama-followup}}}
+personas:
+  - id: ama
+    role: tooling-engineer
+    display_name: Ama · Tooling
+    tone: Precise, worried the router looks bad, wants a quick fix.
+    knowledge_scope: [f-101, f-102, f-103]
+    facts:
+      - {id: f-101, text: "The switch estimate uses the prefix size, whether the cache is still warm, and the price sheet price-sync pulls every hour."}
+      - id: f-102
+        text: "price-sync 1.2 went out at 10:00. It added a local cache so we stay under Provider A's rate limit on the pricing endpoint. If a run is served from that cache, the estimates keep using whatever prices were cached. Rolling price-sync back to 1.1 is safe."
+        requires_evidence_ids: [ev-price-freshness]
+      - {id: f-103, text: "Provider A changed its cache-write price at the start of the month. Our estimates should have picked that up within the hour."}
+    disclosure:
+      - {fact_id: f-101, when_asked_about: [estimate, estimates, switch, how]}
+      - {fact_id: f-102, when_asked_about: [price-sync, cache, cached, release, refresh]}
+      - {fact_id: f-103, when_asked_about: [price, prices, provider, changed]}
+    fallback_reply: "The plugin and the policy are unchanged today. Which numbers disagree?"
+    suggested_questions:
+      - {text: "What does the switch estimate use?", about: [estimate]}
+      - {text: "Did anything that feeds the estimate change?", about: [refresh]}
+      - {text: "Did a provider change its prices?", about: [price]}
+    card:
+      background: Tooling engineer who wrote the routing plugin and price-sync.
+      responsibilities: [the routing plugin, price-sync, the drift alert]
+      saw:
+        - {at: "10:00", what: "Shipped price-sync 1.2."}
+        - {at: "14:00", what: "The drift alert paged; I forwarded it to on-call."}
+      knows:
+        - The drift alert compares the logged stay or switch estimate with the cost the provider reported for the same call.
+      normal:
+        - Estimates usually land within 10% of the reported cost.
+      relationships:
+        - {person: theo, note: "engineer whose big monorepo session compacted at noon"}
+        - {person: lena, note: "FinOps; reads the receipts"}
+  - id: theo
+    role: backend-engineer
+    display_name: Theo · Backend
+    tone: Chatty, assumes his giant session broke something.
+    knowledge_scope: [f-201, f-202]
+    facts:
+      - {id: f-201, text: "My monorepo session hit the context limit around noon and Pi compacted it. The next call was slow and probably expensive."}
+      - {id: f-202, text: "It was just my session. Everyone else I asked was on small tickets."}
+    disclosure:
+      - {fact_id: f-201, when_asked_about: [compaction, compact, compacted, session, noon]}
+      - {fact_id: f-202, when_asked_about: [others, everyone, only, just]}
+    fallback_reply: "I just use Pi; I don't know how the router prices things."
+    suggested_questions:
+      - {text: "What happened to your session at noon?", about: [compaction]}
+      - {text: "Was it only your session?", about: [others]}
+    card:
+      background: Backend engineer working on a large monorepo refactor with Pi.
+      responsibilities: [the monorepo build refactor]
+      saw:
+        - {at: "12:00", what: "My long Pi session compacted after it hit the context limit."}
+      knows:
+        - Compaction rewrites the conversation, so the next call cannot reuse the old cache.
+      normal:
+        - My sessions compact maybe once a week.
+      relationships:
+        - {person: ama, note: "built the router"}
+  - id: lena
+    role: finops-analyst
+    display_name: Lena · FinOps
+    tone: Careful with numbers.
+    knowledge_scope: [f-301]
+    facts:
+      - {id: f-301, text: "Today's real spend on the board is a bit higher than yesterday, about 9%, spread across every team."}
+    disclosure:
+      - {fact_id: f-301, when_asked_about: [spend, cost, board, today, teams]}
+    fallback_reply: "I only see the cost board and receipts."
+    suggested_questions:
+      - {text: "Is real spend up today?", about: [spend]}
+    card:
+      background: FinOps analyst who owns agent cost reporting.
+      responsibilities: [the agent cost board]
+      saw:
+        - {at: "13:30", what: "Noticed spend slightly up across all teams."}
+      knows:
+        - The board shows what providers billed, not what the router estimated.
+      normal:
+        - Daily spend moves by a few percent.
+      relationships:
+        - {person: ama, note: "built the router and its receipts"}
+evidence:
+  - id: ev-alert
+    component_id: route-plugin
+    kind: message
+    title: "PagerDuty · route-estimate-drift"
+    available_from: {t_virtual_ms: 18000000}
+    generator: {name: message.text, params: {sender: PagerDuty, text: "route-estimate-drift FIRING: switch estimates differ from provider-reported cost by 31% (threshold 25%, 30 min)."}}
+  - id: ev-msg-ama-followup
+    component_id: route-plugin
+    kind: message
+    title: Ama · Tooling (follow-up)
+    available_from: {after_beat: b-followup}
+    generator: {name: message.text, params: {sender: "Ama · Tooling", text: "FinOps asks if we should just switch routing off for everyone until the estimates are right."}}
+  - id: ev-msg-releases
+    component_id: price-sync
+    kind: message
+    title: "#releases"
+    available_from: {t_virtual_ms: 3600000}
+    generator: {name: message.text, params: {sender: "#releases", text: "price-sync 1.2 rolled out: fewer calls to provider pricing endpoints."}}
+  - id: ev-price-freshness
+    component_id: price-sync
+    kind: log
+    title: price-sync data freshness
+    available_from: {t_virtual_ms: 0}
+    generator: {name: data.freshness, params: {component_id: price-sync}}
+  - id: ev-price-runs
+    component_id: price-sync
+    kind: log
+    title: price-sync job runs
+    available_from: {t_virtual_ms: 0}
+    generator: {name: cron.runs, params: {component_id: price-sync, job: refresh-prices, last: 10}}
+  - id: ev-drift-table
+    component_id: route-plugin
+    kind: table_sample
+    title: Decision records, estimate vs reported (sample)
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [time, team, decision, estimated cost, reported cost]
+        rows:
+          - ["13:52", general, "switch to small", "1.00", "1.34"]
+          - ["13:20", auth, "stay frontier", "1.00", "1.05"]
+          - ["12:41", general, "switch to small", "1.00", "1.29"]
+          - ["12:02", monorepo, "stay frontier (after compaction)", "1.00", "1.62"]
+          - ["09:40", general, "switch to small", "1.00", "1.04"]
+        note: Costs normalised to the estimate for each call.
+  - id: ev-compaction-log
+    component_id: pi-harness
+    kind: log
+    title: Pi compaction events (today)
+    available_from: {t_virtual_ms: 0}
+    generator: {name: static.lines, params: {lines: ["12:00:14 session theo/monorepo-refactor compacted (context limit reached)", "09:12:40 session kai/auth-audit compacted (context limit reached)"]}}
+  - id: ev-frontier-calls
+    component_id: frontier-model
+    kind: metric
+    title: Provider A calls
+    available_from: {t_virtual_ms: 0}
+    generator: {name: api.calls, params: {component_id: frontier-model, from_hour: 9, step_min: 30}}
+  - id: ev-board
+    component_id: cost-board
+    kind: metric
+    title: Agent cost board (last 6 h)
+    available_from: {t_virtual_ms: 0}
+    generator: {name: stats.summary, params: {component_id: cost-board, last_hours: 6}}
+  - id: ev-policy
+    component_id: runbooks
+    kind: log
+    title: POLICY.md v1.3 (summary)
+    available_from: {t_virtual_ms: 0}
+    generator: {name: kb.doc, params: {component_id: runbooks, doc_id: kb-policy}}
+  - id: ev-kb-runbook
+    component_id: runbooks
+    kind: log
+    title: Router on-call runbook
+    available_from: {t_virtual_ms: 0}
+    generator: {name: kb.doc, params: {component_id: runbooks, doc_id: kb-route-runbook}}
+  - id: ev-chat
+    component_id: tooling-chat
+    kind: message
+    title: "#agent-tooling"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: chat.thread, params: {component_id: tooling-chat, thread: general}}
+actions:
+  - id: pricesync-rollback
+    component_id: price-sync
+    title: Roll back price-sync
+    description: Back to price-sync 1.1 (last week), which pulls every price sheet on each run.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: false
+    effect: {type: worker.rollback, params: {component_id: price-sync}}
+  - id: pricesync-run-now
+    component_id: price-sync
+    title: Run refresh-prices now
+    description: Starts the price refresh job immediately.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: cron.run_now, params: {component_id: price-sync, job: refresh-prices}}
+  - id: pricesync-pause
+    component_id: price-sync
+    title: Pause refresh-prices
+    description: Stops the hourly price refresh.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: cron.pause, params: {component_id: price-sync, job: refresh-prices}}
+  - id: calls-purge
+    component_id: routed-calls
+    title: Purge routed-calls
+    description: Deletes every queued LLM call to reset all caches at once. Engineers' sessions lose those calls.
+    target_kinds: [queue]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: false
+    effect: {type: store.purge, params: {component_id: routed-calls}}

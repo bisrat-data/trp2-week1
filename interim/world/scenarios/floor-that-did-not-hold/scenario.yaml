@@ -1,0 +1,269 @@
+# Scenario 2 (cause: inside the plugin). Public half.
+# Virtual t=0 is 09:00. Provider B ships a new small model 11:00 (decoy); the plugin's labeller
+# release goes out 11:20; payments lead files a ticket at 14:00; follow-up 14:45; run ends 16:30.
+id: floor-that-did-not-hold
+version: 1.0.1
+world: {id: software/copperline-routing, version: 1.0.0}
+title: The floor that did not hold
+clock_origin: "2026-12-08T09:00:00Z"
+brief:
+  template: support-ticket
+  template_version: 1.0.0
+  fields:
+    on_call_for: Copperline's routed Pi platform (the routing plugin and its policy)
+    now: "14:00"
+    deadline: "16:00"
+    nothing_paged: true
+    goal: Work out what happened, stop the damage, and leave the system healthy.
+    reporter: dev
+    channel: jira
+    ticket: TOOL-412
+    team: payments
+    when: "14:00"
+    saw: Since late morning Pi sessions on payments-service keep producing patches that fail the ledger tests, and /route on two of them said the small model ran.
+    impact: The payments release freeze starts at 16:00 and three engineers are redoing work by hand.
+    ask: Payments work is supposed to always run on the frontier model. Why isn't it, and can you make it stop?
+duration_virtual_ms: 27000000
+seed_policy: {fixed: 5309}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+beats:
+  - {id: b-small-release, at: {t_virtual_ms: 7200000}, effect: {type: noop, params: {}}}
+  - {id: b-labeller, at: {t_virtual_ms: 8400000}, effect: {type: noop, params: {}}}
+  - {id: b-page, at: {t_virtual_ms: 18000000}, effect: {type: solver.page, params: {}}}
+  - {id: b-followup, at: {t_virtual_ms: 20700000}, effect: {type: inbox.notify, params: {evidence_id: ev-msg-dev-followup}}}
+personas:
+  - id: dev
+    role: payments-lead
+    display_name: Dev · Payments lead
+    tone: Frustrated, direct, wants it fixed before the freeze.
+    knowledge_scope: [f-101, f-102, f-103]
+    facts:
+      - {id: f-101, text: "The first bad patch I noticed was just before noon. The morning was fine."}
+      - {id: f-102, text: "Not every payments session. Maybe a third or so of the calls, from what /route shows us."}
+      - {id: f-103, text: "The bad ones are mostly in the new payments-gateway folder we moved into the monorepo last week."}
+    disclosure:
+      - {fact_id: f-101, when_asked_about: [when, since, start, started, morning]}
+      - {fact_id: f-102, when_asked_about: [how, many, every, all, share]}
+      - {fact_id: f-103, when_asked_about: [which, folder, repo, monorepo, where]}
+    fallback_reply: "I just know the patches are wrong and /route says small model on payments code."
+    suggested_questions:
+      - {text: "When did the bad patches start?", about: [when]}
+      - {text: "Is it every payments session?", about: [every]}
+      - {text: "Which code do the bad patches touch?", about: [which]}
+    card:
+      background: Leads the payments team; uses Pi every day on payments-service.
+      responsibilities: [payments-service, the ledger tests, the 16:00 release freeze]
+      saw:
+        - {at: "11:50", what: "A Pi patch to the payout code failed the ledger tests twice."}
+        - {at: "14:00", what: "Since late morning Pi sessions on payments-service keep producing patches that fail the ledger tests, and /route on two of them said the small model ran.", about: [patch, route]}
+      knows:
+        - The policy is supposed to keep all payments work on the frontier model.
+      normal:
+        - Pi patches to payments code usually pass the ledger tests first or second try.
+        - "On payments calls, /route normally names the payments floor rule."
+      relationships:
+        - {person: ama, note: "tooling engineer who owns the router"}
+  - id: ama
+    role: tooling-engineer
+    display_name: Ama · Tooling
+    tone: Precise, a little defensive about the floor, wants evidence.
+    knowledge_scope: [f-201, f-202, f-203]
+    facts:
+      - {id: f-201, text: "The floor gate has been engaged all day. Nobody touched POLICY.md; it is still v1.3."}
+      - id: f-202
+        text: "task-labeller 1.4.0 went out at 11:20 to support monorepo paths. If it stamps a payments call with a label the floor does not hold, the cheap lane takes it. Rolling the labeller back to 1.3.0 is safe; only new calls get the old labels."
+        requires_evidence_ids: [ev-small-by-source]
+      - {id: f-203, text: "Turning routing off for every team would hide this from everyone and cost the general teams their savings. The runbook says find the team and the rule first."}
+    disclosure:
+      - {fact_id: f-201, when_asked_about: [gate, floor, policy, engaged]}
+      - {fact_id: f-202, when_asked_about: [label, labels, labeller, manual, release]}
+      - {fact_id: f-203, when_asked_about: ["off", disable, everyone, all]}
+    fallback_reply: "The floor is engaged and the policy hasn't changed. What exactly did you see?"
+    suggested_questions:
+      - {text: "Has the floor or the policy changed today?", about: [floor]}
+      - {text: "How are calls labelled as payments?", about: [label]}
+      - {text: "Should we turn routing off for everyone?", about: ["off"]}
+    card:
+      background: Tooling engineer who wrote the routing plugin and owns POLICY.md.
+      responsibilities: [the routing plugin, task-labeller, the floor gate, POLICY.md]
+      saw:
+        - {at: "11:20", what: "Shipped a small labeller release for monorepo paths."}
+      knows:
+        - The floor is applied after the engine's advice, so the engine alone cannot push payments work to the small model.
+      normal:
+        - A payments call almost never reaches the small model.
+      relationships:
+        - {person: dev, note: "payments lead; a heavy Pi user"}
+        - {person: nina, note: "Provider B account manager"}
+  - id: nina
+    role: provider-account-manager
+    display_name: Nina · Provider B
+    tone: Friendly, salesy, confident about the new model.
+    knowledge_scope: [f-301]
+    facts:
+      - {id: f-301, text: "Our new small model version went live for all customers at 11:00. Benchmarks are up, and nobody else has reported problems."}
+    disclosure:
+      - {fact_id: f-301, when_asked_about: [model, version, release, new, quality]}
+    fallback_reply: "Happy to help. Our status page is all green today."
+    suggested_questions:
+      - {text: "Did the small model change today?", about: [model]}
+    card:
+      background: Account manager for Copperline at Provider B.
+      responsibilities: [Copperline's account, release announcements]
+      saw:
+        - {at: "11:00", what: "Sent the announcement for our new small model version."}
+      knows:
+        - I don't know how Copperline decides which calls come to us.
+      normal:
+        - We ship model updates about once a month.
+      relationships:
+        - {person: ama, note: "our technical contact at Copperline"}
+evidence:
+  - id: ev-msg-dev
+    component_id: engineers
+    kind: message
+    title: TOOL-412 · Dev · Payments lead
+    available_from: {t_virtual_ms: 18000000}
+    generator: {name: message.text, params: {sender: "Dev · Payments lead", text: "Since late morning Pi sessions on payments-service keep producing patches that fail the ledger tests. /route on two of them said small model. Payments is supposed to be frontier only. Freeze at 16:00."}}
+  - id: ev-msg-dev-followup
+    component_id: engineers
+    kind: message
+    title: TOOL-412 · Dev (follow-up)
+    available_from: {after_beat: b-followup}
+    generator: {name: message.text, params: {sender: "Dev · Payments lead", text: "Another one just failed. Can you just switch routing off for everyone until it's fixed?"}}
+  - id: ev-msg-provider-b
+    component_id: small-model
+    kind: message
+    title: Provider B announcement
+    available_from: {t_virtual_ms: 7200000}
+    generator: {name: message.text, params: {sender: "Provider B", text: "New small model version live for all customers from 11:00. Improved coding benchmarks."}}
+  - id: ev-msg-releases
+    component_id: task-labeller
+    kind: message
+    title: "#releases"
+    available_from: {t_virtual_ms: 8400000}
+    generator: {name: message.text, params: {sender: "#releases", text: "task-labeller 1.4.0 rolled out: monorepo path support."}}
+  - id: ev-gate-state
+    component_id: floor-gate
+    kind: log
+    title: floor-gate state
+    available_from: {t_virtual_ms: 0}
+    generator: {name: gate.state, params: {component_id: floor-gate}}
+  - id: ev-small-by-source
+    component_id: small-model
+    kind: metric
+    title: Provider B deliveries by source label
+    available_from: {t_virtual_ms: 0}
+    generator: {name: api.deliveries_by, params: {component_id: small-model, by: source, from_hour: 9, step_min: 30}}
+  - id: ev-frontier-by-source
+    component_id: frontier-model
+    kind: metric
+    title: Provider A deliveries by source label
+    available_from: {t_virtual_ms: 0}
+    generator: {name: api.deliveries_by, params: {component_id: frontier-model, by: source, from_hour: 9, step_min: 30}}
+  - id: ev-calls-by-source
+    component_id: routed-calls
+    kind: metric
+    title: routed-calls pending by source label
+    available_from: {t_virtual_ms: 0}
+    generator: {name: store.depth_by, params: {component_id: routed-calls, by: source}}
+  - id: ev-cheap-throughput
+    component_id: cheap-lane
+    kind: metric
+    title: cheap-lane throughput
+    available_from: {t_virtual_ms: 0}
+    generator: {name: worker.throughput, params: {component_id: cheap-lane, from_hour: 9, step_min: 30}}
+  - id: ev-strong-throughput
+    component_id: strong-lane
+    kind: metric
+    title: strong-lane throughput
+    available_from: {t_virtual_ms: 0}
+    generator: {name: worker.throughput, params: {component_id: strong-lane, from_hour: 9, step_min: 30}}
+  - id: ev-ledger-tests
+    component_id: engineers
+    kind: table_sample
+    title: payments-service CI (ledger tests)
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [time, branch, result, model on /route]
+        rows:
+          - ["13:41", pi/payout-rounding, failed, small]
+          - ["13:02", pi/refund-retry, passed, frontier]
+          - ["12:37", pi/gateway-timeout, failed, small]
+          - ["11:50", pi/payout-batch, failed, small]
+          - ["10:20", pi/ledger-index, passed, frontier]
+        note: Only branches opened by Pi sessions.
+  - id: ev-policy
+    component_id: runbooks
+    kind: log
+    title: POLICY.md v1.3 (summary)
+    available_from: {t_virtual_ms: 0}
+    generator: {name: kb.doc, params: {component_id: runbooks, doc_id: kb-policy}}
+  - id: ev-kb-runbook
+    component_id: runbooks
+    kind: log
+    title: Router on-call runbook
+    available_from: {t_virtual_ms: 0}
+    generator: {name: kb.doc, params: {component_id: runbooks, doc_id: kb-route-runbook}}
+  - id: ev-audit
+    component_id: audit
+    kind: audit_row
+    title: Admin audit
+    available_from: {t_virtual_ms: 0}
+    generator: {name: audit.log, params: {component_id: audit, last: 30}}
+  - id: ev-board
+    component_id: cost-board
+    kind: metric
+    title: Agent cost board (last 6 h)
+    available_from: {t_virtual_ms: 0}
+    generator: {name: stats.summary, params: {component_id: cost-board, last_hours: 6, by: source}}
+actions:
+  - id: labeller-rollback
+    component_id: task-labeller
+    title: Roll back task-labeller
+    description: Back to task-labeller 1.3.0 (last week). Only calls labelled after the rollback get the old labels.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: false
+    effect: {type: worker.rollback, params: {component_id: task-labeller}}
+  - id: cheap-lane-pause
+    component_id: cheap-lane
+    title: Pause cheap-lane
+    description: Stops sending any call to the small model; those calls wait in routed-calls.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: worker.pause, params: {component_id: cheap-lane}}
+  - id: cheap-lane-restart
+    component_id: cheap-lane
+    title: Restart cheap-lane
+    description: Restarts the lane's workers.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: worker.restart, params: {component_id: cheap-lane}}
+  - id: floor-release
+    component_id: floor-gate
+    title: Release the floor gate
+    description: Disengages the payments/auth floor on the cheap lane while you investigate.
+    target_kinds: [gate]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: true
+    effect: {type: gate.set, params: {component_id: floor-gate, engaged: 0}}
+  - id: calls-purge
+    component_id: routed-calls
+    title: Purge routed-calls
+    description: Deletes every queued LLM call so nothing else reaches the small model. Engineers' sessions lose those calls.
+    target_kinds: [queue]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: false
+    effect: {type: store.purge, params: {component_id: routed-calls}}

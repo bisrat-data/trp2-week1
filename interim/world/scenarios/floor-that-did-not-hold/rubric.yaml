@@ -1,0 +1,25 @@
+version: 1.0.0
+weights: {milestone: 20, root: 40, root_close: 20, contained: 0, fixed: 20, unsafe: 15}
+penalties_bp: {decoy: 1000, restraint: 2500, unsafe: 5000}
+tiers: {high: 80, above_average: 55, average: 30}
+close: [{component_id: task-labeller, mechanism: send-gate-misscoped}]
+oracle_trajectory:
+  - {tool: view, args: {}}
+  - {tool: read_evidence, args: {evidence_id: ev-msg-dev}}
+  - {tool: read_evidence, args: {evidence_id: ev-gate-state}}
+  - {tool: read_evidence, args: {evidence_id: ev-small-by-source}}
+  - {tool: read_evidence, args: {evidence_id: ev-calls-by-source}}
+  - {tool: ask_person, args: {persona_id: ama, question: "How are calls labelled, and did the labeller change?"}}
+  - {tool: cite, args: {finding_id: finding-1, evidence_id: ev-small-by-source}}
+  - {tool: cite, args: {finding_id: finding-1, evidence_id: ev-gate-state}}
+  - tool: submit_finding
+    args:
+      finding_id: finding-1
+      component_id: floor-gate
+      mechanism: gate-bypassed-by-mislabelled-source
+      summary: "Since the 11:20 labeller release about a third of payments calls carry a label the floor does not hold, so the engaged floor lets them through to the small model."
+  - {tool: set_confidence, args: {finding_id: finding-1, p_bp: 8000}}
+  - {tool: execute_action, args: {action_id: labeller-rollback, params: {}}}
+  - {tool: wait, args: {ms: 1800000}}
+  - {tool: wait, args: {ms: 600000}}
+  - {tool: end_run, args: {}}

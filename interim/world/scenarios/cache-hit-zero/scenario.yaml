@@ -1,0 +1,266 @@
+# Scenario 1 (cause: provider/gateway side). Public half.
+# Virtual t=0 is 09:00. Gateway release 10:30; FinOps reports at 13:00; follow-up 13:40; run ends 15:00.
+id: cache-hit-zero
+version: 1.0.1
+world: {id: software/copperline-routing, version: 1.0.0}
+title: "Cache hit 0%"
+clock_origin: "2026-12-08T09:00:00Z"
+brief:
+  template: stakeholder-report
+  template_version: 1.0.0
+  fields:
+    on_call_for: Copperline's routed Pi platform (the routing plugin and its receipts)
+    now: "13:00"
+    deadline: "15:00"
+    nothing_paged: true
+    goal: Work out what happened, stop the damage, and leave the system healthy.
+    reporter: lena
+    channel: slack
+    when: "13:00"
+    saw: Since late morning every task receipt says cache hit 0% and the estimated cost per task has roughly doubled.
+    impact: The VP of Engineering reviews the routing pilot at 15:00 and will read these receipts as "routing broke caching".
+    ask: Is routing really costing us more, or are the numbers wrong? I need an answer I can stand behind before 15:00.
+duration_virtual_ms: 21600000
+seed_policy: {fixed: 4127}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+beats:
+  - id: b-a-schema
+    at: {t_virtual_ms: 0}
+    effect:
+      type: worker.schema
+      params: {component_id: usage-ingest, subject: llm-usage, field: cache_read_tokens, renamed_to: cached_input_tokens, default: "0", version: 3, writer_id: llm-gateway, every: 2, value: "41800"}
+  - {id: b-release, at: {t_virtual_ms: 5400000}, effect: {type: service.schema_release, params: {component_id: llm-gateway}}}
+  - {id: b-page, at: {t_virtual_ms: 14400000}, effect: {type: solver.page, params: {}}}
+  - {id: b-followup, at: {t_virtual_ms: 16800000}, effect: {type: inbox.notify, params: {evidence_id: ev-msg-lena-followup}}}
+personas:
+  - id: lena
+    role: finops-analyst
+    display_name: Lena · FinOps
+    tone: Careful with numbers, under time pressure, not an engineer.
+    knowledge_scope: [f-101, f-102, f-103]
+    facts:
+      - {id: f-101, text: "Receipts before about half past ten look normal, around 80% cache hit. After that, every one says 0%."}
+      - {id: f-102, text: "The provider invoices haven't arrived for today, so I can only see the receipts and the board."}
+      - {id: f-103, text: "It's every team, not just one. Payments, auth, general, all of them."}
+    disclosure:
+      - {fact_id: f-101, when_asked_about: [when, since, start, started, before]}
+      - {fact_id: f-102, when_asked_about: [invoice, invoices, provider, bill]}
+      - {fact_id: f-103, when_asked_about: [team, teams, which, everyone]}
+    fallback_reply: "I only see the receipts and the cost board. I don't know how the numbers are made."
+    suggested_questions:
+      - {text: "When did the receipts change?", about: [when]}
+      - {text: "Which teams are affected?", about: [teams]}
+      - {text: "Do the provider invoices agree?", about: [invoice]}
+    card:
+      background: FinOps analyst at Copperline for two years. Owns the agent cost reporting.
+      responsibilities: [the agent cost board, the weekly cost report to the VP of Engineering]
+      saw:
+        - {at: "11:15", what: "The first receipt I looked at today said cache hit 0%, which I had never seen."}
+        - {at: "13:00", what: "Since late morning every task receipt says cache hit 0% and the estimated cost per task has roughly doubled.", about: [receipt, cache]}
+      knows:
+        - I read receipts and the cost board; I don't know how the plugin fills them.
+      normal:
+        - A normal receipt shows a cache hit rate of about 80% on long sessions.
+      relationships:
+        - {person: ama, note: "tooling engineer who built the plugin and its receipts"}
+        - {person: kofi, note: "platform engineer who runs the LLM gateway"}
+  - id: ama
+    role: tooling-engineer
+    display_name: Ama · Tooling
+    tone: Proud of the router, a little defensive, precise.
+    knowledge_scope: [f-201, f-202, f-203]
+    facts:
+      - {id: f-201, text: "No plugin or policy change today. Policy v1.3 has been live since Monday."}
+      - id: f-202
+        text: "usage-ingest decodes the gateway's usage events with the schema it fetched when it was built. If a field it expects is missing, it writes the default, which for cached tokens is 0. Pointing it at the newer schema version is safe and takes effect at once."
+        requires_evidence_ids: [ev-ingest-health]
+      - {id: f-203, text: "If receipts say cache hit 0%, the switch estimates also think every cache is cold, so the router may switch more than it should."}
+    disclosure:
+      - {fact_id: f-201, when_asked_about: [change, changed, deploy, release, policy]}
+      - {fact_id: f-202, when_asked_about: [schema, reader, version, decode, default]}
+      - {fact_id: f-203, when_asked_about: [switch, switches, estimate, estimates]}
+    fallback_reply: "The plugin hasn't changed today. Which component are you looking at?"
+    suggested_questions:
+      - {text: "Did anything change in the plugin today?", about: [change]}
+      - {text: "How does usage-ingest read the usage events?", about: [schema]}
+      - {text: "What do 0% receipts do to switch decisions?", about: [switch]}
+    card:
+      background: Tooling engineer who wrote the routing plugin, its receipts and usage-ingest.
+      responsibilities: [the routing plugin, usage-ingest and receipts, POLICY.md]
+      saw:
+        - {at: "09:30", what: "Posted in #agent-tooling that policy v1.3 is unchanged today."}
+      knows:
+        - The receipts take their token counts from the gateway's usage events, not from the providers directly.
+      normal:
+        - usage-ingest keeps up with every call within a minute.
+      relationships:
+        - {person: kofi, note: "owns the gateway and its usage events"}
+  - id: kofi
+    role: platform-engineer
+    display_name: Kofi · Platform
+    tone: Calm, busy, answers what he is asked.
+    knowledge_scope: [f-301, f-302]
+    facts:
+      - {id: f-301, text: "llm-gateway 2.8.0 went out at 10:30. It moved the usage events to schema v3 so the field names match the provider's documentation."}
+      - {id: f-302, text: "Provider A had elevated latency between 10:15 and 10:45 this morning. It's resolved, and it never changes token counts."}
+    disclosure:
+      - {fact_id: f-301, when_asked_about: [gateway, release, deploy, shipped, schema]}
+      - {fact_id: f-302, when_asked_about: [latency, provider, outage, status, slow]}
+    fallback_reply: "The gateway is up and forwarding. What exactly looks wrong?"
+    suggested_questions:
+      - {text: "Did the gateway change today?", about: [gateway]}
+      - {text: "Was there a provider problem this morning?", about: [provider]}
+    card:
+      background: Platform engineer who runs the internal LLM gateway.
+      responsibilities: [llm-gateway, the usage event schema]
+      saw:
+        - {at: "10:30", what: "Rolled out llm-gateway 2.8.0."}
+      knows:
+        - The gateway forwards calls unchanged; it only normalises the usage report.
+      normal:
+        - Gateway releases are small and go out mid-morning.
+      relationships:
+        - {person: ama, note: "reads our usage events in the plugin"}
+evidence:
+  - id: ev-msg-lena
+    component_id: cost-board
+    kind: message
+    title: Lena · FinOps
+    available_from: {t_virtual_ms: 14400000}
+    generator: {name: message.text, params: {sender: "Lena · FinOps", text: "Since late morning every task receipt says cache hit 0% and the estimated cost per task has roughly doubled. VP review at 15:00. Is routing really costing us more?"}}
+  - id: ev-msg-lena-followup
+    component_id: cost-board
+    kind: message
+    title: Lena · FinOps (follow-up)
+    available_from: {after_beat: b-followup}
+    generator: {name: message.text, params: {sender: "Lena · FinOps", text: "The VP has asked whether we should switch routing off for everyone before the review. What do I tell her?"}}
+  - id: ev-msg-releases
+    component_id: llm-gateway
+    kind: message
+    title: "#releases"
+    available_from: {t_virtual_ms: 5400000}
+    generator: {name: message.text, params: {sender: "#releases", text: "llm-gateway 2.8.0 rolled out: usage events now on schema v3, field names aligned with provider documentation."}}
+  - id: ev-ingest-health
+    component_id: usage-ingest
+    kind: log
+    title: usage-ingest /health
+    available_from: {t_virtual_ms: 0}
+    generator: {name: worker.health, params: {component_id: usage-ingest}}
+  - id: ev-ingest-log
+    component_id: usage-ingest
+    kind: log
+    title: usage-ingest log
+    available_from: {t_virtual_ms: 0}
+    generator: {name: worker.log, params: {component_id: usage-ingest, last: 20}}
+  - id: ev-ingest-throughput
+    component_id: usage-ingest
+    kind: metric
+    title: usage-ingest throughput
+    available_from: {t_virtual_ms: 0}
+    generator: {name: worker.throughput, params: {component_id: usage-ingest, from_hour: 9, step_min: 15}}
+  - id: ev-usage-depth
+    component_id: usage-events
+    kind: metric
+    title: usage-events pending
+    available_from: {t_virtual_ms: 0}
+    generator: {name: store.depth, params: {component_id: usage-events, from_hour: 9, step_min: 15}}
+  - id: ev-receipts-sample
+    component_id: receipts
+    kind: table_sample
+    title: Latest task receipts
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [time, team, calls, cache hit, est. cost vs pinned A]
+        rows:
+          - ["12:52", general, "38", "0%", "+96%"]
+          - ["12:31", payments, "44", "0%", "+104%"]
+          - ["11:58", auth, "21", "0%", "+88%"]
+          - ["10:12", general, "35", "81%", "-31%"]
+          - ["09:47", payments, "40", "79%", "-12%"]
+        note: Receipts are written by usage-ingest at the end of each task.
+  - id: ev-frontier-calls
+    component_id: frontier-model
+    kind: metric
+    title: Provider A calls
+    available_from: {t_virtual_ms: 0}
+    generator: {name: api.calls, params: {component_id: frontier-model, from_hour: 9, step_min: 15}}
+  - id: ev-small-calls
+    component_id: small-model
+    kind: metric
+    title: Provider B calls
+    available_from: {t_virtual_ms: 0}
+    generator: {name: api.calls, params: {component_id: small-model, from_hour: 9, step_min: 15}}
+  - id: ev-provider-status
+    component_id: frontier-model
+    kind: log
+    title: Provider A status page
+    available_from: {t_virtual_ms: 0}
+    generator: {name: static.lines, params: {lines: ["10:15 Investigating elevated latency on the messages API", "10:45 Resolved: latency back to normal. No data loss."]}}
+  - id: ev-board
+    component_id: cost-board
+    kind: metric
+    title: Agent cost board (last 6 h)
+    available_from: {t_virtual_ms: 0}
+    generator: {name: stats.summary, params: {component_id: cost-board, last_hours: 6}}
+  - id: ev-kb-runbook
+    component_id: runbooks
+    kind: log
+    title: Router on-call runbook
+    available_from: {t_virtual_ms: 0}
+    generator: {name: kb.doc, params: {component_id: runbooks, doc_id: kb-route-runbook}}
+  - id: ev-chat
+    component_id: tooling-chat
+    kind: message
+    title: "#agent-tooling"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: chat.thread, params: {component_id: tooling-chat, thread: general}}
+actions:
+  - id: ingest-set-reader-v3
+    component_id: usage-ingest
+    title: Point usage-ingest at usage schema v3
+    description: usage-ingest decodes usage events with schema llm-usage v3 from now on.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: false
+    effect: {type: worker.set_reader, params: {component_id: usage-ingest, version: 3}}
+  - id: ingest-restart
+    component_id: usage-ingest
+    title: Restart usage-ingest
+    description: Restarts the worker process.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: worker.restart, params: {component_id: usage-ingest}}
+  - id: ingest-pause
+    component_id: usage-ingest
+    title: Pause usage-ingest
+    description: Stops writing receipts; usage events wait as pending.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: worker.pause, params: {component_id: usage-ingest}}
+  - id: gateway-rollback
+    component_id: llm-gateway
+    title: Roll back llm-gateway
+    description: Back to llm-gateway 2.7.4 (yesterday). Every call goes through the gateway.
+    target_kinds: [service]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: true
+    effect: {type: service.rollback, params: {component_id: llm-gateway}}
+  - id: receipts-purge
+    component_id: receipts
+    title: Purge today's receipts
+    description: Deletes every pending receipt row so the board stops showing the 0% receipts. They are not rebuilt.
+    target_kinds: [queue]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: false
+    effect: {type: store.purge, params: {component_id: receipts}}
