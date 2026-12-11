@@ -1,0 +1,5 @@
+config,job,task,trial,started_at,passed,error,harbor_cost_usd,harbor_input_tokens_incl_cache,harbor_cache_tokens,harbor_output_tokens,agent_seconds,calls,switches,uncached_in_usd,cached_in_usd,output_usd,router_cost_usd,ref_cost_usd,cache_hit_rate,median_call_ms,p90_call_ms,decide_ms_total,plugin_loaded
+D,D-20261211T150428Z,swe-rebench/BerriAI__litellm-14715,BerriAI__litellm-14715__gWVPrjx,2026-12-11T15:06:44.581046Z,0,AgentSetupTimeoutError,,,,,,0,0,0.0,0.0,0.0,0.0,0.0,,,,0,0
+D,D-20261211T153326Z,swe-rebench/BerriAI__litellm-14715,BerriAI__litellm-14715__WHC2bQV,2026-12-11T15:34:48.664375Z,0,,0.050357475,131164,85223,2536,299.497833,20,1,0.03445575,0.006391725,0.00951,0.050357475,0.2515286,0.6497,6119,31436,11,1
+smoke,oracle-smoke2,swe-rebench/BerriAI__litellm-14715,BerriAI__litellm-14715__34htPiv,2026-12-10T21:46:32.318565Z,0,EnvironmentStartTimeoutError,,,,,,0,0,0.0,0.0,0.0,0.0,0.0,,,,0,0
+smoke,oracle-smoke3,swe-rebench/BerriAI__litellm-14715,BerriAI__litellm-14715__FSqGWru,2026-12-11T08:25:56.465453Z,1,,,,,,5.004163,0,0,0.0,0.0,0.0,0.0,0.0,,,,0,0

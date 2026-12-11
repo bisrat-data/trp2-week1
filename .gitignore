@@ -1,1 +1,8 @@
-sealed.yaml
+node_modules/
+.env
+*.key
+runs/*/*/*/agent/pi/sessions/*.tmp
+interim/world/scenarios/*/sealed.yaml
+# Harbor job folders hold full logs and the run config (which can contain API keys passed with --ae).
+runs/*/
+__pycache__/

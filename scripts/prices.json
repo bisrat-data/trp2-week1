@@ -1,0 +1,9 @@
+{
+  "_source": "Pi 1.9.0 model catalog (@earendil-works/pi-ai dist/providers/data/*.json), USD per 1M tokens, read 10 Dec 2026. We run the ':free' OpenRouter models, which cost us $0; they are priced here at their paid OpenRouter entry (same model, list price) so costs are comparable.",
+  "google/gemini-4-hydrogen": {"input": 1.5, "output": 7.5, "cacheRead": 0.075, "cacheWrite": 0},
+  "google/gemini-3.8-flash": {"input": 0.75, "output": 3.75, "cacheRead": 0.075, "cacheWrite": 0, "_note": "fallback for tier 3; price from google-vertex entry in the catalog"},
+  "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free": {"input": 0.6, "output": 2.4, "cacheRead": 0.12, "cacheWrite": 0, "_note": "priced as openrouter/nvidia/nemotron-3-ultra-550b-a55b"},
+  "openrouter/nvidia/nemotron-3.5-super-vl:free": {"input": 0.15, "output": 0.47, "cacheRead": 0.02, "cacheWrite": 0, "_note": "priced as openrouter/nvidia/nemotron-3.5-super-vl"},
+  "openrouter/nvidia/nemotron-3.5-lightning:free": {"input": 0.06, "output": 0.16, "cacheRead": 0.03, "cacheWrite": 0, "_note": "fallback for tier 1; priced as openrouter/nvidia/nemotron-3.5-lightning"},
+  "reference/anthropic/claude-opus-5-5": {"input": 4, "output": 20, "cacheRead": 0.2, "cacheWrite": 5}
+}

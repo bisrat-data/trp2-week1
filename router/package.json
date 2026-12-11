@@ -1,0 +1,8 @@
+{
+  "name": "copperline-router",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Pi extension: per-call model routing with a readable policy, priced switches and JSONL traces.",
+  "pi": { "extensions": ["./index.ts"] }
+}

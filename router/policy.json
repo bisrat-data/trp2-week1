@@ -1,0 +1,96 @@
+{
+  "version": "1.2.0",
+  "_read_me": "Plain-language explanation of every field is in POLICY.md. Tier 1 = cheapest, tier 3 = strongest.",
+  "models": {
+    "1": {
+      "provider": "openrouter",
+      "id": "nvidia/nemotron-3.5-super-vl:free",
+      "effort": "medium",
+      "price_ref": {
+        "provider": "openrouter",
+        "id": "nvidia/nemotron-3.5-super-vl"
+      }
+    },
+    "2": {
+      "provider": "openrouter",
+      "id": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "effort": "medium",
+      "price_ref": {
+        "provider": "openrouter",
+        "id": "nvidia/nemotron-3-ultra-550b-a55b"
+      }
+    },
+    "3": {
+      "provider": "google",
+      "id": "gemini-4-hydrogen",
+      "effort": "medium"
+    }
+  },
+  "baseline_tier": 3,
+  "start_tier": 2,
+  "cost_ceiling_usd_per_task": 0.5,
+  "latency_target_ms_per_call": 30000,
+  "floors": [
+    {
+      "rule": "floor-sensitive-path",
+      "path_patterns": [
+        "payments/",
+        "payment",
+        "auth/",
+        "billing/",
+        "crypto",
+        "security"
+      ],
+      "min_tier": 3
+    }
+  ],
+  "step_up": {
+    "failed_commands_in_last_6_calls": 2,
+    "failing_test_runs_in_last_6_calls": 1,
+    "edits_to_same_file": 4,
+    "calls_without_progress": 6
+  },
+  "step_down": {
+    "clean_calls_after_step_up": 4
+  },
+  "no_switch": {
+    "min_engine_confidence": 0.6,
+    "max_payback_calls": 4,
+    "expected_remaining_calls": 8
+  },
+  "cache_ttl_seconds": {
+    "openrouter": 300,
+    "google": 300,
+    "default": 300
+  },
+  "direct_requests_tier": 1,
+  "provider_fallback": {
+    "error_pattern": "429|rate.?limit|quota|resource.?exhausted|413|too large|503|overloaded|unavailable",
+    "failures_before_fallback": 2,
+    "models": {
+      "1": {
+        "provider": "openrouter",
+        "id": "nvidia/nemotron-3.5-lightning:free",
+        "effort": "medium",
+        "price_ref": {
+          "provider": "openrouter",
+          "id": "nvidia/nemotron-3.5-lightning"
+        }
+      },
+      "2": {
+        "provider": "openrouter",
+        "id": "nvidia/nemotron-3.5-super-vl:free",
+        "effort": "medium",
+        "price_ref": {
+          "provider": "openrouter",
+          "id": "nvidia/nemotron-3.5-super-vl"
+        }
+      },
+      "3": {
+        "provider": "google",
+        "id": "gemini-3.8-flash",
+        "effort": "medium"
+      }
+    }
+  }
+}
