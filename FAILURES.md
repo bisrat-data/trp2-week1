@@ -31,10 +31,25 @@ because Harbor stores the run settings there, including API keys); the router tr
 - #3: not changed before the freeze. A better design gives the last fallback a step down to tier 2
   (a different provider) instead of stopping. Disclosed here, not fixed, because the freeze came first.
 
-## Brier score of PREDICTIONS.md
+## Brier score
+
+**Scored predictions (PREDICTIONS-final.md, Brier 0.224).** Three probabilities were committed on 12 Dec 2026
+15:10:30 EAT (commit 47dd7a5), before the A retry trial started at 15:38 EAT, and scored afterwards:
+
+| Forecast | p | Outcome | (p - o)^2 | Linked failure |
+|---|---|---|---|---|
+| A retry passes copier | 0.15 | 0 | 0.0225 | #12 (did not pass) |
+| A retry ends by Google quota 429 | 0.70 | 0 | 0.4900 | #12: ended by Hydrogen 503 -> Flash fallback -> thought_signature, not quota. Biggest miss: I had not considered the fallback breaking the session |
+| A retry makes more than 15 calls | 0.40 | 0 | 0.1600 | #12 (14 calls) |
+| **Brier** | | | **0.224** | |
+
+Failures #1-#11 and the held-out D/B results have **no prior prediction** (see below), so they cannot be linked to
+one; I list them as unpredicted rather than write predictions after the fact.
+
+### The Interim PREDICTIONS.md
 
 **Not computable.** PREDICTIONS.md was committed with the Interim on 9 December but its probabilities were left
-as "TO FILL", and the file must not be edited after that date. So there are no predictions to score. What happened
+as "TO FILL", and the file must not be edited after that date. So that file has no predictions to score (the scored ones are above). What happened
 to the three incidents, for the record:
 - *Cache hit 0%*: happened in some trials (D fusesoc 0.0 over 5 calls; A pyinfra 0.0 over 2 calls), but those are
   very short sessions; long sessions cached well (B copier 0.91 over 57 calls). Not the interim incident's cause.

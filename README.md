@@ -13,7 +13,8 @@ priced switches, a decision record for every call, and a one-command off switch.
 | Results, failures, claims, gaps, memo | `RESULTS.md`, `FAILURES.md`, `CLAIMS.md`, `KNOWN_GAPS.md`, `MEMO.md` |
 | Policy replay | `REPLAY.md`, `scripts/replay.ts` |
 | Task lists | `TUNING.md`, `HELDOUT.md` |
-| Interim (Sim Hours world) and predictions | `interim/`, `PREDICTIONS.md` |
+| Interim (Sim Hours world) and predictions | `interim/`, `PREDICTIONS.md` (Interim, blank) |
+| **Scored predictions (Brier 0.224)** | `PREDICTIONS-final.md`, FAILURES.md "Brier score" |
 
 ## Pinned versions
 

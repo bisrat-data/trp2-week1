@@ -107,6 +107,17 @@ pass), ends by quota 429 0.70 (no: no 429 in the logs), more than 15 calls 0.40 
 (0.15^2 + 0.70^2 + 0.40^2) / 3 = **0.224**. Three forecasts on one trial: this shows the method, not calibration in
 general. Most of the error is forecast 2: I expected the quota to stop it and did not foresee overload + fallback.
 
+### Numerical edge cases (how the tables handle them)
+
+- **Cost per pass with 0 passes:** shown as `n/a` in the tables (the script prints `nan`: total / 0 is undefined).
+  A and D have 0 passes, so they have no cost per pass; their total cost is still reported.
+- **Cache hit with 0 calls:** a trial with no LLM calls has no cache-hit rate; it is left out of the mean (not
+  counted as 0). Trials that failed in setup (0 calls) are kept in `runs/summary.csv` but never replace a trial that
+  reached the agent in the tables.
+- **Free models:** the provider bills $0; every $ figure uses list prices (`price_ref`), never the $0 billed.
+- **Wall-clock:** agent execution time from Harbor's result.json; environment build time is excluded.
+- **Small n:** 5 tasks, one attempt each; percentages are not reported, only counts and exact intervals.
+
 ### Paired comparison against A
 
 Not meaningful, and I do not claim one. A has no trial that finished cleanly (4 cut short by the quota, copier ended at the Flash fallback), so there is no clean

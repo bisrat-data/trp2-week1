@@ -40,6 +40,19 @@ the agent touches through tools. The injection test (`tests/policy.test.ts`, 5 t
 | Between LLM calls in one session | Yes | Pi's full context, unchanged (system prompt, tools, history). The plugin never rewrites the request. | A switch re-sends the whole prefix uncached to the new model |
 | Sub-task in a fresh context with a written spec | **No** (KNOWN_GAPS.md #3) | would be: a spec of goal, files, findings, done-criteria | would start cold: cheap moment to switch |
 
+### What route() passes through unchanged, and how a sub-task would get a fresh context
+
+- **Built level (between calls):** `route()` only chooses *which model* answers. It passes Pi's request through
+  as it is: the same system prompt, the same tool definitions and the whole message history. It never rewrites,
+  trims or summarises messages. That keeps the agent's work intact, but it is also why a switch into Gemini
+  fails (FAILURES #7, #12): the history contains tool calls without Gemini's signatures.
+- **Not built (sub-task level, KNOWN_GAPS 3):** a separately routed sub-task would *not* inherit the history.
+  The parent would write a short spec (goal, files to read, what is known so far, done-criteria, what to return),
+  start a new Pi session with only that spec and the tools, route that session on its own (it starts cold, so
+  there is no cache to lose and no foreign signatures), and get back a written result that is added to the
+  parent as one message. This is also the safe way to use Gemini mid-task: give it a fresh context with a
+  spec instead of switching the running session.
+
 ## Switch-cost model
 
 `router/src/pricing.ts`, called before any tier change and logged on every decision:

@@ -53,7 +53,11 @@ A run that used a fallback is not a clean run of its configuration; RESULTS.md s
 
 ## Targets
 
-- **Latency target:** 30 seconds per LLM call (reported in RESULTS.md, not enforced).
+- **Latency target:** 30 seconds per LLM call. **This is a reporting target, not a routing rule:** `decide()` has
+  no latency step, so a slow model is never switched away from for being slow. The value is in policy.json only so
+  the receipt and RESULTS.md can compare observed call times against it (median 1-3.7 s on the held-out runs, all
+  under target). Enforcing it would need a new rule (for example: after 2 calls over target on one model, prefer
+  the other provider of the same tier); not built, because the plugin is frozen (KNOWN_GAPS 19).
 - **Cache lifetime assumed:** 300 seconds for OpenRouter and Google (their documentation does not publish a fixed
   lifetime for implicit caching; see KNOWN_GAPS.md).
 
