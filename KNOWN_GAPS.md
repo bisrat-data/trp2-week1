@@ -34,7 +34,8 @@ Disclosed before grading. Each gap says what is missing and what it means for my
     wait (two `timeout=10` values in `harbor/environments/docker/docker.py`) to 60 seconds. Nothing about how tasks
     run or are scored changed. `scripts/install.sh` applies the same patch.
 14. **No Brier score.** My PREDICTIONS.md (Interim) was committed with its probabilities left as "TO FILL", so
-    there is nothing to score (FAILURES.md).
+    there is nothing to score (FAILURES.md). A new prediction for an A retry was committed on 12 Dec 15:10:30 EAT
+    (PREDICTIONS-final.md), but both retry attempts failed in setup with 0 model calls, so it could not be scored.
 15. **The last fallback stops instead of stepping down.** When tier 3's fallback (Gemini 3.8 Flash) also hits its
     quota, the run ends (FAILURES.md #3). Seen before the freeze, not fixed.
 16. **Switching into Gemini mid-session breaks the session** (FAILURES.md #7): all 5 held-out D trials ended this

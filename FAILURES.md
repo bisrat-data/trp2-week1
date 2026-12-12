@@ -17,6 +17,7 @@ because Harbor stores the run settings there, including API keys); the router tr
 | 8 | 11-12 Dec, held-out A | Gemini 4 Hydrogen free quota: 429 "You exceeded your current quota" after 15 calls on the first task and 1-2 calls on the others. No Flash fallback fired (the provider returned the quota error without a retry). | `pi.txt` errorMessage (429); A traces | Free quota (+ fallback only acts on retries) | none |
 | 9 | 12 Dec, held-out B | OpenRouter free daily limit after 55 calls on copier (which still passed) and at call 2 on the other 4 tasks; the tier-1 fallback (Lightning) shares the same account limit, so it could not help. | B traces, `provider-fallback` records | Free quota | none |
 | 10 | 11 Dec, held-out D job 1 | 3 trials failed before Pi started: `curl` of the nvm installer failed inside the container. Run again once; second run worked. | `runs/D/D-20261211T195747Z/*/result.json` exception message | Setup | none |
+| 11 | 12 Dec afternoon, A retry on copier (2 jobs) | Both trials failed before Pi started, 0 LLM calls: job 1 `npm error ECONNRESET` while installing Pi; job 2 `git clone` of nvm cut off (`curl 92 HTTP/2 stream ... CANCEL`). Laptop network, not Gemini. Stopped after two tries. | `runs/A/A-20261212T115302Z/*/exception.txt`, `runs/A/A-20261212T121559Z/*/exception.txt` | Setup | none |
 
 
 ## What I changed because of them

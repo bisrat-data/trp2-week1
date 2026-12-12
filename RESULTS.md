@@ -95,6 +95,11 @@ How to read the figures:
   on Nemotron (B) and ~3-3.7 s where Gemini was involved (A, D).
 - 5 tasks and quota-limited trials: treat all of this as description, not proof.
 
+**A retry (12 Dec afternoon, after the main runs):** two more A trials on copier both failed in setup (network
+errors inside the container, 0 LLM calls; FAILURES 11). They do not change the A row: the table keeps, per task,
+the latest trial that reached the agent. Predictions for this retry had been committed first (PREDICTIONS-final.md)
+but cannot be scored.
+
 ### Paired comparison against A
 
 Not meaningful, and I do not claim one. A has no trial that was not cut short by the quota, so there is no clean

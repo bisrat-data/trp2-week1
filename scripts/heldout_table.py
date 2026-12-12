@@ -1,7 +1,7 @@
 """Held-out figures per configuration, from runs/summary.csv.
    python3 scripts/heldout_table.py
-Keeps, for each (config, task), the latest trial (a trial that failed in setup and was run again is replaced by
-the rerun; both stay in summary.csv). Definitions:
+Keeps, for each (config, task), the latest trial that reached the agent (a trial that failed in setup, with 0 LLM
+calls, never replaces one that ran; all trials stay in summary.csv). Definitions:
   passed            tasks with reward 1
   cost (list)       uncached input + cached input + output, USD at list prices (scripts/prices.json)
   cost per pass     total cost / tasks passed  (n/a when 0 passed)
@@ -17,8 +17,12 @@ held = [l.strip()[2:].split()[0] for l in open(os.path.join(ROOT, "HELDOUT.md"))
 rows = [r for r in csv.DictReader(open(os.path.join(ROOT, "runs", "summary.csv")))
         if r["config"] in ("A", "B", "D") and r["task"].split("/")[-1] in held]
 latest = {}
+# A trial with 0 LLM calls (failed in setup, before the agent ran) only replaces an earlier trial if that one
+# also had 0 calls; otherwise the latest trial that reached the agent is kept.
 for r in sorted(rows, key=lambda r: r["started_at"] or ""):
-    latest[(r["config"], r["task"].split("/")[-1])] = r
+    k = (r["config"], r["task"].split("/")[-1])
+    if int(r["calls"] or 0) > 0 or k not in latest or int(latest[k]["calls"] or 0) == 0:
+        latest[k] = r
 f = lambda x: float(x) if x not in ("", None) else None
 print("| Config | Tasks | Passed | Uncached in $ | Cached in $ | Output $ | Total $ (list) | Cost per pass $ | Opus 5.5 repriced $ (EST.) | Cache hit (mean) | Median call ms | Wall-clock s/task (mean) | Switches |")
 print("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
