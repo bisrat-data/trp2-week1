@@ -1,12 +1,41 @@
 # Failures
 
-Every failure of my plugin seen this week, and every incident from PREDICTIONS.md that happened in my runs.
+Every failure of my plugin seen this week, every failure of the setup around it, and every incident from
+PREDICTIONS.md that happened in my runs. Run folders are `runs/<config>/<job>/` on my laptop (not committed,
+because Harbor stores the run settings there, including API keys); the router traces are committed in `traces/`.
 
-| # | When / run | What happened | Evidence (file) | Matches incident |
-|---|---|---|---|---|
-| 1 | TO FILL | TO FILL | TO FILL | TO FILL or none |
+| # | When / run | What happened | Evidence | Plugin or setup? | Matches interim incident |
+|---|---|---|---|---|---|
+| 1 | 11 Dec, run D-1, policy 1.1.0 | One "hard" word in the task text kept **all 20 calls on tier 3**: the rules engine read the task text on every call, so the router behaved like configuration A. | trace D-1: every decision `engine-rules`, "task text mentions hard work" | Plugin (policy) | none |
+| 2 | 11 Dec, run D-1 | Gemini 4 Hydrogen answered 503 "high demand" twice; the router moved tier 3 to Gemini 3.8 Flash (`provider-fallback`) and logged why. This is the fallback working, but it means "tier 3" in this run was Flash. | trace D-1, decision 2 | Provider | none |
+| 3 | 11 Dec, run D-1 | Gemini 3.8 Flash returned 429 "You exceeded your current quota" at call 19. The tier-3 fallback had no further fallback, so the agent stopped and the task failed (reward 0). | `pi.txt` errorMessage (429), trace D-1 last usage record `error` | Plugin gap + free quota | none |
+| 4 | 10-11 Dec, setup | Harbor said "Docker daemon is not running": `docker info` takes 16 s on my laptop, Harbor waits 10 s. Patched to 60 s (KNOWN_GAPS 13). | terminal output | Setup | none |
+| 5 | 11 Dec, oracle | First oracle run: `EnvironmentStartTimeoutError` after 41 min while downloading the task image. Second run with a 4x build time limit passed (reward 1.0, 7 min). | `runs/smoke/oracle-smoke2`, `oracle-smoke3` | Setup | none |
+| 6 | 11 Dec, run D-0 | `AgentSetupTimeoutError`: installing Pi inside the task container took longer than Harbor allows. Fixed with `--agent-setup-timeout-multiplier 4`. | `runs/D/D-20261211T150428Z` | Setup | none |
+
+| 7 | 12 Dec, held-out D, **all 5 tasks** | After 5-7 calls on Nemotron the router stepped up to tier 3 (`google/gemini-4-hydrogen`). Gemini refused the first call with **400 "Function call is missing a thought_signature"**: the earlier tool calls were made by Nemotron and carry no Gemini signature, so Gemini will not continue that conversation. The agent ended; reward 0 on all 5. | `traces/D/` (each held-out trace ends with the step-up decision and an `error` usage record); `pi.txt` errorMessage | **Plugin (design)**: switching *into* Gemini mid-session cannot work with Pi 1.9.0 | none |
+| 8 | 11-12 Dec, held-out A | Gemini 4 Hydrogen free quota: 429 "You exceeded your current quota" after 15 calls on the first task and 1-2 calls on the others. No Flash fallback fired (the provider returned the quota error without a retry). | `pi.txt` errorMessage (429); A traces | Free quota (+ fallback only acts on retries) | none |
+| 9 | 12 Dec, held-out B | OpenRouter free daily limit after 55 calls on copier (which still passed) and at call 2 on the other 4 tasks; the tier-1 fallback (Lightning) shares the same account limit, so it could not help. | B traces, `provider-fallback` records | Free quota | none |
+| 10 | 11 Dec, held-out D job 1 | 3 trials failed before Pi started: `curl` of the nvm installer failed inside the container. Run again once; second run worked. | `runs/D/D-20261211T195747Z/*/result.json` exception message | Setup | none |
+
+
+## What I changed because of them
+
+- #1: policy 1.2.0 (before the freeze): task-text words only steer the first 3 calls (TUNING.md).
+- #7: not changed (seen after the freeze). The fix: never step up **into** a Gemini tier in the middle of a session.
+  Either keep every tier on providers that accept each other's history (OpenAI-style APIs), start on Gemini when a
+  task may need it, or give Gemini a fresh context with a written summary (the sub-task level I did not build).
+  This is the clearest thing I learned this week: a switch can lose more than the cache; it can lose the session.
+- #3: not changed before the freeze. A better design gives the last fallback a step down to tier 2
+  (a different provider) instead of stopping. Disclosed here, not fixed, because the freeze came first.
 
 ## Brier score of PREDICTIONS.md
 
-Brier = mean over incidents of (predicted probability - outcome)^2, outcome 1 if it happened, else 0.
-TO FILL.
+**Not computable.** PREDICTIONS.md was committed with the Interim on 9 December but its probabilities were left
+as "TO FILL", and the file must not be edited after that date. So there are no predictions to score. What happened
+to the three incidents, for the record:
+- *Cache hit 0%*: happened in some trials (D fusesoc 0.0 over 5 calls; A pyinfra 0.0 over 2 calls), but those are
+  very short sessions; long sessions cached well (B copier 0.91 over 57 calls). Not the interim incident's cause.
+- *The floor that did not hold*: did not happen; no held-out run touched a floor path, and the offline injection
+  test holds.
+- *Estimates that drift*: see RESULTS.md "Estimates against reported usage".

@@ -64,6 +64,9 @@ switch on a warm cache that would need more than 4 calls to pay back.
 
 - The prompt cache (the whole prefix is billed again at full price).
 - The previous model's thinking blocks: Pi drops another model's thinking after a switch.
+- **The whole session, when switching into Gemini.** Gemini requires its own `thought_signature` on earlier tool
+  calls; calls made by another model have none, so Gemini answers 400 and the run ends. Seen in all 5 held-out
+  D trials (FAILURES.md #7). Switching *from* Gemini to an OpenAI-style model worked (D-1).
 - Format details: OpenRouter (OpenAI-style) and Google format tool calls and reasoning differently; Pi converts the history,
   but provider-specific signatures do not carry over.
 - Retries stay on the model that failed (`retry-same-model`) to keep the cache and signatures valid.
@@ -80,8 +83,16 @@ a cheap moment to switch. Compaction summaries themselves are `direct` requests,
 
 Question: does a model change made during an agent run take effect at the next LLM call?
 Test: in each routed run, decision record *k* names the model chosen for call *k*, and the `usage` record for the
-same decision id names the model the provider actually answered with. FINDING: TO FILL after the first real run
-(count of decisions where chosen model = answering model).
+same decision id names the model the provider actually answered with.
+
+FINDING (Harbor run D-1, task `BerriAI__litellm-14715`, 11 Dec 2026, trace
+`traces/D/swe-rebench_BerriAI__litellm-14715__BerriAI__litellm-14715__WHC2bQV.jsonl`): **yes, a change made by
+`route()` takes effect at the very next LLM call.** Calls 0 and 1 went to `google/gemini-4-hydrogen`, which
+returned 503 twice. At call 2 the router switched tier 3 to `google/gemini-3.8-flash` (`provider-fallback`), and
+the usage record of call 2 and of every following call names `gemini-3.8-flash` as the model that answered.
+Receipt: 20 calls, model mix {gemini-4-hydrogen: 2, gemini-3.8-flash: 18}. The same trace is the proof that the
+plugin was loaded inside a Harbor run (`plugin_loaded` record, Harbor 0.28.0, Pi 1.9.0 through
+`harbor_agent.routed_pi:RoutedPi`, a subclass of Harbor's built-in Pi adapter).
 
 ## The engineer can see and stop it
 
