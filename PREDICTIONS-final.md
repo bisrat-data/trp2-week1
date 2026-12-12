@@ -11,8 +11,14 @@ Basis: the first A try stopped at 15 calls (Google 429); B needed 57 calls to pa
 
 Brier score is computed in RESULTS.md after the run, from runs/summary.csv and the trial's error.
 
-## Outcome (added after the attempts)
+## Outcome (added after the trial)
 
-Not scorable. Both A retry attempts after this commit failed in setup before any LLM call (12 Dec: npm ECONNRESET,
-then nvm git clone cut off; FAILURES.md 11). The first attempt also ended about 27 s before this file was pushed,
-so it would not have counted as a prior prediction in any case. No Brier score is reported.
+Attempts 1 and 2 failed in setup with 0 LLM calls (FAILURES.md 11); attempt 1 also ended about 27 s before this
+file was pushed. Attempt 3 (job A-20261212T123810Z, started 15:38 EAT, after the commit) ran and is scored:
+
+| # | Probability | Outcome | (p - outcome)^2 |
+|---|---|---|---|
+| 1 passes | 0.15 | 0 (reward 0) | 0.0225 |
+| 2 ends by 429 | 0.70 | 0 (no 429; ended after Hydrogen 503 -> Flash fallback) | 0.4900 |
+| 3 more than 15 calls | 0.40 | 0 (14 calls) | 0.1600 |
+| **Brier** | | | **0.224** |

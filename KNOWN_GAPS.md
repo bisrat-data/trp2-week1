@@ -34,13 +34,17 @@ Disclosed before grading. Each gap says what is missing and what it means for my
     wait (two `timeout=10` values in `harbor/environments/docker/docker.py`) to 60 seconds. Nothing about how tasks
     run or are scored changed. `scripts/install.sh` applies the same patch.
 14. **No Brier score.** My PREDICTIONS.md (Interim) was committed with its probabilities left as "TO FILL", so
-    there is nothing to score (FAILURES.md). A new prediction for an A retry was committed on 12 Dec 15:10:30 EAT
-    (PREDICTIONS-final.md), but both retry attempts failed in setup with 0 model calls, so it could not be scored.
+    there is nothing to score (FAILURES.md). A new prediction for an A retry
+    was committed on 12 Dec 15:10:30 EAT (PREDICTIONS-final.md) and scored after the trial: Brier 0.224 on 3
+    forecasts, one trial (RESULTS.md). Too small to judge calibration.
 15. **The last fallback stops instead of stepping down.** When tier 3's fallback (Gemini 3.8 Flash) also hits its
     quota, the run ends (FAILURES.md #3). Seen before the freeze, not fixed.
 16. **Switching into Gemini mid-session breaks the session** (FAILURES.md #7): all 5 held-out D trials ended this
-    way. Found after the freeze, not fixed.
-17. **No clean baseline.** All held-out A trials were quota-limited, and 4 of 5 B trials too (RESULTS.md). One
+    way. Found after the freeze, not fixed. The A retry (FAILURES #12) suggests the provider fallback Hydrogen ->
+    Flash breaks the same way, so the tier-3 fallback is unsafe too. Fix for next time: on a mid-session model change
+    into a Gemini model, drop or re-send tool history without foreign signatures, or never fall back across models
+    mid-session (retry the same model instead).
+17. **No clean baseline.** 4 of 5 held-out A trials were quota-limited and the fifth (copier retry) ended at the Hydrogen -> Flash fallback; 4 of 5 B trials were quota-limited (RESULTS.md). One
     attempt per task, no repeats.
 18. **Cost estimate is often too low.** The pre-call estimate guesses output as the session's average so far (500
     tokens at the start). Against reported usage the median call cost 1.74x its estimate (range 0.16x to 8.75x, 44

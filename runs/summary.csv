@@ -6,6 +6,7 @@ A,A-20261211T215001Z,swe-rebench/pyinfra-dev__pyinfra-1679_interface,pyinfra-dev
 A,A-20261211T215001Z,swe-rebench/sigma67__ytmusicapi-909_interface,sigma67__ytmusicapi-909_interfac__tFN4U6A,2026-12-11T22:17:05.083631Z,0,,,0,0,0,11.230166,1,0,0.0,0.0,0.0,0.0,0.0,,640,640,1,1
 A,A-20261212T115302Z,swe-rebench/copier-org__copier-2646,copier-org__copier-2646__XJTY7tP,2026-12-12T11:55:03.358119Z,0,NonZeroAgentExitCodeError,,,,,,0,0,0.0,0.0,0.0,0.0,0.0,,,,0,0
 A,A-20261212T121559Z,swe-rebench/copier-org__copier-2646,copier-org__copier-2646__dwh3kBG,2026-12-12T12:17:26.769916Z,0,NonZeroAgentExitCodeError,,,,,,0,0,0.0,0.0,0.0,0.0,0.0,,,,0,0
+A,A-20261212T123810Z,swe-rebench/copier-org__copier-2646,copier-org__copier-2646__gy6MWwb,2026-12-12T12:39:30.911956Z,0,,0.071134425,44812,1799,864,398.672395,14,1,0.06451950000000001,0.00013492499999999999,0.00648,0.071134425,0.18969180000000002,0.0401,23635,39686,17,1
 B,B-20261212T000501Z,swe-rebench/copier-org__copier-2646,copier-org__copier-2646__jYaJJBo,2026-12-12T00:06:37.941108Z,1,,,1672660,1517600,22381,301.580736,57,1,0.023258999999999995,0.030351999999999994,0.010519070000000002,0.06413007,1.3713799999999996,0.9073,2338,7557,80,1
 B,B-20261212T000501Z,swe-rebench/nesquena__hermes-webui-330_interface,nesquena__hermes-webui-330_inter__LHYQgQg,2026-12-12T00:33:56.372035Z,0,,,0,0,0,44.31907,4,1,0.0,0.0,0.0,0.0,0.0,,2349,2591,2,1
 B,B-20261212T000501Z,swe-rebench/olofk__fusesoc-776_interface,olofk__fusesoc-776_interface__T6JMBzq,2026-12-12T00:19:31.050876Z,0,,,0,0,0,26.020121,4,1,0.0,0.0,0.0,0.0,0.0,,165,1754,2,1

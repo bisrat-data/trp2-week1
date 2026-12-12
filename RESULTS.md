@@ -5,7 +5,7 @@ draw. D was the only routed configuration I ran on the tuning task (E was never 
 ran on the held-out set.
 
 **Where Best did worse, plainly:** D passed 0/5 while B (pinned tier 1, Nemotron) passed 1/5 for less money
-($0.064 vs $0.095). D also cost more than A ($0.095 vs $0.074) for the same 0/5. Every D trial ended at the
+($0.064 vs $0.095). D also cost more than A ($0.095 vs $0.076) for the same 0/5. Every D trial ended at the
 router's own step-up into Gemini (FAILURES 7), so on this held-out set the router made results worse, not better.
 A and 4 of 5 B trials were cut short by free quotas, so none of these comparisons is clean (KNOWN_GAPS 17).
 
@@ -45,7 +45,7 @@ configuration (budget: free tiers only). Source: `runs/summary.csv` (rows with c
 
 | Task | Oracle | A (Gemini 4 Hydrogen only) | B (Nemotron 3.5 Super VL only) | D (router) |
 |---|---|---|---|---|
-| copier-org__copier-2646 | error (RuntimeError copying files) | 0, **quota-limited** (15 calls, then 429) | **1 (pass)**, 57 calls | 0, 7 calls, ended by Gemini 400 at step-up |
+| copier-org__copier-2646 | error (RuntimeError copying files) | 0. First try quota-limited (15 calls, then 429); retry on 12 Dec (used in the tables): 14 calls, Hydrogen 503 -> fallback to Flash -> session ended (thought_signature) | **1 (pass)**, 57 calls | 0, 7 calls, ended by Gemini 400 at step-up |
 | nesquena__hermes-webui-330_interface | 1.0 | 0, **quota-limited** (1 call) | 0, **quota-limited** (2 calls) | 0, 7 calls, ended by Gemini 400 at step-up |
 | olofk__fusesoc-776_interface | 1.0 | 0, **quota-limited** (1 call) | 0, **quota-limited** (2 calls) | 0, 5 calls, ended by Gemini 400 at step-up |
 | pyinfra-dev__pyinfra-1679_interface | 1.0 | 0, **quota-limited** (2 calls) | 0, **quota-limited** (2 calls) | 0, 7 calls, ended by Gemini 400 at step-up |
@@ -62,7 +62,7 @@ shows the second run. Both jobs are in `runs/summary.csv`.
 
 | Config | Passed | Trials the agent could really work on | LLM calls | Cost at list prices | Same tokens repriced at Claude Opus 5.5 (ESTIMATE) | Cost per passed task (list) |
 |---|---|---|---|---|---|---|
-| A | 0 / 5 | 1 (copier, 15 calls before quota) | 20 | $0.074 | $0.198 | n/a (no pass) |
+| A | 0 / 5 | 1 (copier retry, 14 calls, ended at fallback to Flash) | 19 | $0.076 | $0.202 | n/a (no pass) |
 | B | 1 / 5 | 1 (copier) | 57 + 4x4 | $0.064 | $1.371 | $0.064 |
 | D | 0 / 5 | 5 (each ended at its first Gemini call) | 33 | $0.095 | $0.635 | n/a (no pass) |
 
@@ -76,11 +76,11 @@ From `python3 scripts/heldout_table.py` (run 12 Dec 2026, latest trial per task;
 
 | Config | Tasks | Passed | Uncached input $ | Cached input $ | Output $ | Total $ (list) | Cost per pass $ | Opus 5.5 repriced $ (EST.) | Cache hit (mean) | Median call ms | Wall-clock s/task (mean) | Switches |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| A | 5 | 0 | 0.0612 | 0.0025 | 0.0104 | 0.0741 | n/a | 0.1977 | 0.234 | 3689 | 45 | 0 |
+| A | 5 | 0 | 0.0679 | 0.0001 | 0.0076 | 0.0756 | n/a | 0.2015 | 0.020 | 3689 | 96 | 1 |
 | B | 5 | 1 | 0.0233 | 0.0304 | 0.0105 | 0.0641 | 0.0641 | 1.3714 | 0.907 | 964 | 89 | 5 |
 | D | 5 | 0 | 0.0803 | 0.0089 | 0.0059 | 0.0952 | n/a | 0.6349 | 0.258 | 3022 | 77 | 6 |
 
-Per trial (calls / switches / wall-clock): A copier 15/0/146s, others 1-2 calls, 11-35s. B copier 57/1/302s,
+Per trial (calls / switches / wall-clock): A copier 14/1/399s (12 Dec retry; first try was 15/0/146s), others 1-2 calls, 11-35s. B copier 57/1/302s,
 others 4/1/24-49s. D copier 7/1/174s, hermes 7/1/55s, fusesoc 5/2/49s, pyinfra 7/1/58s, ytmusicapi 7/1/49s.
 
 How to read the figures:
@@ -95,14 +95,21 @@ How to read the figures:
   on Nemotron (B) and ~3-3.7 s where Gemini was involved (A, D).
 - 5 tasks and quota-limited trials: treat all of this as description, not proof.
 
-**A retry (12 Dec afternoon, after the main runs):** two more A trials on copier both failed in setup (network
-errors inside the container, 0 LLM calls; FAILURES 11). They do not change the A row: the table keeps, per task,
-the latest trial that reached the agent. Predictions for this retry had been committed first (PREDICTIONS-final.md)
-but cannot be scored.
+**A retry (12 Dec afternoon, after the main runs).** Three more A trials on copier. The first two failed in setup
+(network errors inside the container, 0 LLM calls; FAILURES 11). The third ran (job `A-20261212T123810Z`, started
+15:38 EAT): 14 calls on Gemini 4 Hydrogen, then Hydrogen returned 503 ("overloaded") twice, the provider fallback
+moved to Gemini 3.8 Flash, and the session ended right after (logs show `thought_signature` errors; FAILURES 12).
+Reward 0. The table uses this trial for A/copier (latest trial that reached the agent). Note: config A pins the
+tier, but the provider fallback is still active, so A is "Hydrogen with Flash as backup", not Hydrogen alone.
+
+**Predictions scored (PREDICTIONS-final.md, committed 15:10:30 EAT, before this trial started):** pass 0.15 (did not
+pass), ends by quota 429 0.70 (no: no 429 in the logs), more than 15 calls 0.40 (no: 14). Brier score
+(0.15^2 + 0.70^2 + 0.40^2) / 3 = **0.224**. Three forecasts on one trial: this shows the method, not calibration in
+general. Most of the error is forecast 2: I expected the quota to stop it and did not foresee overload + fallback.
 
 ### Paired comparison against A
 
-Not meaningful, and I do not claim one. A has no trial that was not cut short by the quota, so there is no clean
+Not meaningful, and I do not claim one. A has no trial that finished cleanly (4 cut short by the quota, copier ended at the Flash fallback), so there is no clean
 baseline to pair against. Exact 95% intervals for the raw pass rates on 5 tasks: 0/5 -> 0% to 52%; 1/5 -> 0.5%
 to 72%.
 
